@@ -1,107 +1,252 @@
 # KISTI NEURON MLPerf Training: Llama 3.1 8B on NVIDIA H200
 
-This repository documents a reproducible workflow for the MLPerf Training
-Small LLM pretraining experiments performed on the KISTI NEURON cluster
-using 2 x NVIDIA H200 GPUs.
+This repository documents a reproducible workflow for running the
+MLPerf Training Small LLM workload, based on Llama 3.1 8B, on the
+KISTI NEURON cluster using 2 x NVIDIA H200 GPUs.
 
-The workload is based on the MLCommons Training reference implementation
-for Llama 3.1 8B using the C4 dataset and NVIDIA NeMo.
+The workload itself is based on the official MLCommons Training
+reference implementation and uses the C4 dataset with NVIDIA NeMo.
 
-> **Note**
-> These are MLPerf workload reproducibility and performance experiments.
+> **Important**
+>
+> The results documented in this repository are reproducibility and
+> performance-engineering experiments.
+>
 > They are not official MLCommons submitted or published benchmark results.
+
+---
 
 ## Validated results
 
-Both 2-GPU H200 configurations reached the workload quality target of
-validation log-perplexity <= 3.3.
+Two 2-GPU H200 configurations were successfully executed on KISTI NEURON.
+
+Both reached the workload quality target:
+
+    validation log-perplexity <= 3.3
 
 | Configuration | TP | DP | Final validation log-ppl | Samples | Time to target |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | H200 TP1 / DP2 | 1 | 2 | 3.2801718712 | 208864 | 16:16:54.215 |
 | H200 TP2 / DP1 | 2 | 1 | 3.2964823246 | 208864 | 16:13:45.207 |
 
-The TP2 run was 189.008 seconds, or about 0.32%, faster in this single
-pair of measurements.
+The TP2 run was 189.008 seconds, or approximately 0.32%, faster in this
+single pair of measurements.
 
-Because the two experiments used different random seeds and were run
+Because the two experiments used different random seeds and were executed
 separately, this small difference should not be interpreted as evidence
 that TP2 is inherently faster.
 
-More details are available in:
+More detailed results are available in:
 
     docs/results.md
+
+---
+
+## MLCommons repository vs. KISTI repository
+
+Two Git repositories are involved in this workflow, and they serve
+different purposes.
+
+### 1. MLCommons Training repository
+
+Official upstream repository:
+
+    https://github.com/mlcommons/training.git
+
+This is the MLCommons reference repository that contains the actual
+MLPerf Training workloads.
+
+The Llama 3.1 8B workload used in this project is located under:
+
+    small_llm_pretraining/nemo
+
+This repository contains the reference implementation, including:
+
+- Llama 3.1 8B training code
+- NeMo-based MLPerf workload implementation
+- benchmark configuration logic
+- MLPerf logging integration
+- C4 data preparation utilities
+- reference container build inputs
+
+This project pins the MLCommons repository to:
+
+    aa344c7fb900e82ed19fb94aebfed50c63ab2204
+
+### 2. KISTI NEURON reproducibility repository
+
+This repository:
+
+    https://github.com/hwang2006/kisti-neuron-mlperf-llama31-training.git
+
+does not replace the MLCommons reference implementation.
+
+Instead, it provides a reproducible KISTI NEURON workflow around the
+upstream MLCommons source.
+
+It contains:
+
+- NEURON environment preparation scripts
+- MLCommons source checkout and commit pinning
+- KISTI-specific runtime wrappers
+- H200 2-GPU TP1 / DP2 configuration
+- H200 2-GPU TP2 / DP1 configuration
+- Singularity container build workflow
+- C4 dataset preparation scripts
+- tokenizer preparation scripts
+- result documentation
+- reference container hashes
+- reproducibility notes
+- troubleshooting support
+
+In short:
+
+    mlcommons/training
+        = official MLPerf Training reference workload
+
+    hwang2006/kisti-neuron-mlperf-llama31-training
+        = KISTI NEURON reproducibility and performance-engineering workflow
+
+The KISTI scripts automatically prepare the pinned MLCommons source tree
+and copy the required KISTI-specific runtime files into the upstream
+workload directory.
+
+---
 
 ## Scope
 
 This repository focuses on:
 
 - KISTI NEURON environment preparation
+- NVIDIA H200 2-GPU execution
 - MLCommons Training source checkout and commit pinning
 - Singularity container preparation
-- C4 dataset and tokenizer preparation
+- C4 dataset preparation
+- Llama 3.1 8B tokenizer preparation
 - KISTI-specific runtime modifications
-- 2-GPU H200 TP1 / DP2 benchmark
-- 2-GPU H200 TP2 / DP1 benchmark
-- benchmark result validation
-- reproducibility and troubleshooting
+- TP1 / DP2 benchmark
+- TP2 / DP1 benchmark
+- result validation
+- reproducibility
+- troubleshooting
 
-## Reference MLCommons source
+---
 
-Repository:
+## Prerequisites
 
-    https://github.com/mlcommons/training.git
+This workflow assumes that the user has:
 
-Pinned commit:
+- access to the KISTI NEURON cluster
+- access to an NVIDIA H200 GPU partition
+- an allocation containing 2 x NVIDIA H200 GPUs
+- sufficient CPU and system memory
+- sufficient Lustre scratch space
+- SingularityCE available on the system
+- Git available
+- network access for source and dataset downloads when required
 
-    aa344c7fb900e82ed19fb94aebfed50c63ab2204
+The successful reference runs used:
 
-Workload:
+    Partition: amd_h200nv_8
+    GPUs:      2 x NVIDIA H200
 
-    small_llm_pretraining/nemo
+The actual training workload should be executed on the allocated GPU
+compute node, not on a login node.
 
-The repository workflow checks out this exact MLCommons commit before
-installing the KISTI-specific runtime files.
+---
 
-## Reference system
+# Quick Start
 
-The successful runs were performed on a KISTI NEURON GPU compute node
-with:
+## 0. Obtain an H200 2-GPU allocation
 
-- 2 x NVIDIA H200 GPUs allocated
-- 143771 MiB memory per GPU
-- NVIDIA driver 580.105.08
-- AMD EPYC 9355 CPU
-- Rocky Linux 9.4
-- SingularityCE 4.3.4
+Before running the benchmark, obtain a NEURON allocation with two H200 GPUs.
 
-A sanitized description of the reference system is available in:
+An example interactive allocation may look like:
+
+    salloc \
+        -p amd_h200nv_8 \
+        --gres=gpu:2 \
+        -t 2-00:00:00 \
+        --comment="field=nlp;appl=pytorch"
+
+Actual Slurm options may depend on the current NEURON policy and user
+allocation.
+
+After the allocation is granted, connect to the assigned compute node.
+
+For example:
+
+    ssh gpuXX
+
+Then verify that two H200 GPUs are visible:
+
+    hostname
+
+    nvidia-smi --query-gpu=index,name,memory.total,driver_version \
+        --format=csv,noheader
+
+The expected configuration is two visible NVIDIA H200 GPUs.
+
+---
+
+## 1. Clone this KISTI repository
+
+On NEURON:
+
+    cd /scratch/$USER
+
+    git clone \
+        https://github.com/hwang2006/kisti-neuron-mlperf-llama31-training.git
+
+    cd kisti-neuron-mlperf-llama31-training
+
+Set the MLPerf working root:
+
+    export MLPERF_ROOT=/scratch/$USER/mlperf
+
+The repository itself may be cloned anywhere accessible from the compute
+node.
+
+The examples in this document assume that MLPerf source trees, data,
+containers, models, logs, and checkpoints are stored under:
+
+    /scratch/$USER/mlperf
+
+---
+
+## 2. Check the system
+
+Run:
+
+    ./scripts/00_check_system.sh
+
+This prints information about:
+
+- hostname
+- operating system
+- CPU
+- memory
+- GPU
+- GPU topology
+- NVIDIA driver
+- Singularity
+- filesystem
+
+A sanitized description of the reference environment is available in:
 
     reproducibility/system_reference.txt
 
-## Software stack
+---
 
-Reference container environment:
+## 3. Prepare the directory structure
 
-- Base image: nvcr.io/nvidia/pytorch:25.01-py3
-- Python 3.12.3
-- PyTorch 2.6.0a0+ecf3bae40a.nv25.01
-- CUDA 12.8
-- NVIDIA NeMo 2.1.0
-- NeMo-Run 0.4.0
-- Megatron-Core 0.11.0rc0
-- Transformer Engine 1.14.0+87fbe81
-- NCCL 2.25.1
+Run:
 
-Container build details are documented in:
+    ./scripts/01_prepare_directories.sh
 
-    containers/README.md
+This creates the expected working directories under:
 
-## Directory convention
-
-The scripts assume the following root directory by default:
-
-    export MLPERF_ROOT=/scratch/$USER/mlperf
+    $MLPERF_ROOT
 
 The resulting layout is approximately:
 
@@ -117,143 +262,203 @@ The resulting layout is approximately:
     ├── checkpoints/
     └── logs/
 
-`MLPERF_ROOT` can be set to another location if required by the target
-system.
+---
 
-## Quick start
-
-### 1. Check the system
-
-Run:
-
-    ./scripts/00_check_system.sh
-
-This prints basic OS, CPU, GPU, topology, Singularity, and filesystem
-information.
-
-### 2. Prepare directories
-
-Set the MLPerf working directory:
-
-    export MLPERF_ROOT=/scratch/$USER/mlperf
-
-Then run:
-
-    ./scripts/01_prepare_directories.sh
-
-### 3. Prepare MLCommons source
+## 4. Prepare the MLCommons Training source
 
 Run:
 
     ./scripts/02_prepare_mlcommons_source.sh
 
-This script:
+This script prepares the upstream repository:
 
-- clones or reuses the MLCommons Training repository
-- checks out the pinned commit
-- verifies the checked-out commit
-- installs the KISTI-specific runtime files into:
+    https://github.com/mlcommons/training.git
 
-      $MLPERF_ROOT/training/small_llm_pretraining/nemo
+and checks out the pinned commit:
 
-### 4. Build the Singularity container
+    aa344c7fb900e82ed19fb94aebfed50c63ab2204
+
+The Llama 3.1 8B workload is located at:
+
+    $MLPERF_ROOT/training/small_llm_pretraining/nemo
+
+The script then installs the KISTI-specific runtime files:
+
+    pretrain_llama31_kisti.py
+    run_llama31_kisti.sh
+
+into the MLCommons workload directory.
+
+This keeps the MLCommons reference implementation and the KISTI
+reproducibility layer clearly separated.
+
+---
+
+## 5. Build the Singularity container
 
 Run:
 
     ./scripts/06_build_container.sh
 
-The historical KISTI NEURON image was built using:
+The historical KISTI NEURON container was built using:
 
     singularity build --fakeroot \
         /scratch/$USER/mlperf/containers/mlperf-llama31-h200.sif \
         mlperf-h200.def
 
-The repository build script reproduces this build method.
-
-The definition file bootstraps from:
+The container definition bootstraps directly from:
 
     nvcr.io/nvidia/pytorch:25.01-py3
 
-and installs pinned NeMo, NeMo-Run, and Megatron-Core revisions.
+The definition installs pinned versions of:
 
-### 5. Prepare the dataset and tokenizer
+- NVIDIA NeMo
+- NeMo-Run
+- Megatron-Core
 
-#### Recommended path: use MLCommons preprocessed data
+Detailed container information is available in:
 
-For the fastest reproduction path, download the MLCommons preprocessed
-C4 dataset and tokenizer:
+    containers/README.md
+
+---
+
+## 6. Prepare the dataset and tokenizer
+
+There are two possible workflows.
+
+### Recommended path: MLCommons preprocessed C4
+
+For the fastest and simplest reproduction path, use the preprocessed
+dataset provided through the MLCommons download infrastructure.
+
+Run:
 
     ./scripts/03_download_preprocessed_data.sh
 
-The expected locations are:
+Expected locations:
 
     $MLPERF_ROOT/data/C4_processed
     $MLPERF_ROOT/models/Llama-3.1-8B
 
-#### Optional path: rebuild from raw C4
+This is the recommended path when the objective is to reproduce the
+training benchmark rather than reproduce the entire C4 preprocessing
+pipeline.
 
-Helper scripts are also provided for reconstructing the dataset from
-raw C4:
+---
+
+### Optional path: rebuild the dataset from raw C4
+
+For full dataset reconstruction, use:
 
     ./scripts/04_prepare_raw_c4.sh
+
+followed by:
+
     ./scripts/05_preprocess_c4_singularity.sh
 
-The raw-data path performs:
+The raw-data workflow performs:
 
-1. raw C4 download
+1. C4 download
 2. JSON compression
-3. consolidation of 1024 training shards into 8 groups
-4. extraction of the validation subset
-5. NeMo / Megatron preprocessing into `.bin` and `.idx` files
+3. consolidation of the 1024 training shards
+4. validation dataset preparation
+5. NeMo / Megatron preprocessing
+6. creation of `.bin` and `.idx` files
 
-The preprocessing script uses the Singularity container created in the
-previous step.
+The preprocessing script uses the Singularity image built in the previous
+step.
 
-The worker count and preprocessing concurrency may need to be adjusted
-to match the available CPU allocation on systems other than the
-reference environment.
+CPU parallelism is configurable.
 
-### 6. Run the H200 benchmarks
+For example:
 
-#### TP1 / DP2
+    WORKERS=16 MAX_PARALLEL_JOBS=4 \
+        ./scripts/05_preprocess_c4_singularity.sh
+
+If `WORKERS` is not explicitly specified, the script automatically derives
+a worker count from the detected CPU count and `MAX_PARALLEL_JOBS`.
+
+The raw preprocessing path may require substantial storage, CPU time, and
+I/O bandwidth.
+
+---
+
+## 7. Verify the benchmark inputs
+
+Before launching the training run, verify the container:
+
+    ls -lh \
+        $MLPERF_ROOT/containers/mlperf-llama31-h200.sif
+
+Verify the preprocessed dataset:
+
+    du -sh \
+        $MLPERF_ROOT/data/C4_processed
+
+Verify the tokenizer:
+
+    ls -lh \
+        $MLPERF_ROOT/models/Llama-3.1-8B/tokenizer.json \
+        $MLPERF_ROOT/models/Llama-3.1-8B/tokenizer_config.json
+
+Verify the KISTI runtime files:
+
+    ls -lh \
+        $MLPERF_ROOT/training/small_llm_pretraining/nemo/pretrain_llama31_kisti.py \
+        $MLPERF_ROOT/training/small_llm_pretraining/nemo/run_llama31_kisti.sh
+
+Verify the GPUs:
+
+    nvidia-smi
+
+---
+
+## 8. Run the H200 TP1 / DP2 benchmark
 
 Run:
 
     ./scripts/run_h200_tp1.sh
 
-Configuration:
+The configuration is:
 
-    tensor parallelism = 1
-    data parallelism   = 2
+    Tensor Parallelism = 1
+    Data Parallelism   = 2
     GPUs               = 2
-    micro batch size   = 1
-    global batch size  = 32
+    Micro Batch Size   = 1
+    Global Batch Size  = 32
 
-#### TP2 / DP1
+The launcher uses `nohup` and writes logs under:
+
+    $MLPERF_ROOT/logs/mlperf-h200-tp1
+
+The outer Slurm allocation must remain active during the full benchmark
+run.
+
+---
+
+## 9. Run the H200 TP2 / DP1 benchmark
 
 Run:
 
     ./scripts/run_h200_tp2.sh
 
-Configuration:
+The configuration is:
 
-    tensor parallelism = 2
-    data parallelism   = 1
+    Tensor Parallelism = 2
+    Data Parallelism   = 1
     GPUs               = 2
-    micro batch size   = 1
-    global batch size  = 32
+    Micro Batch Size   = 1
+    Global Batch Size  = 32
 
-The launcher starts the training process with `nohup` and writes logs
-under:
+Logs are written under:
 
-    $MLPERF_ROOT/logs/
+    $MLPERF_ROOT/logs/mlperf-h200-tp2
 
-The outer Slurm allocation should remain active for the duration of the
-training run.
+---
 
-## Benchmark configuration
+# Benchmark Configuration
 
-Common configuration used by both successful runs:
+Common configuration used by both successful experiments:
 
 - Model: Llama 3.1 8B
 - Dataset: C4
@@ -276,12 +481,14 @@ Parallelism configurations:
 | H200 TP1 / DP2 | 1 | 2 | 2 | 1 | 32 |
 | H200 TP2 / DP1 | 2 | 1 | 2 | 1 | 32 |
 
-## C4 training region
+---
+
+# C4 Training Region
 
 The MLPerf workload uses the last 256 shards of the 1024 C4 training
 shards.
 
-During consolidation, the raw training shards are grouped as:
+The consolidation mapping is:
 
     en_0 = raw shards   0-127
     en_1 = raw shards 128-255
@@ -292,28 +499,34 @@ During consolidation, the raw training shards are grouped as:
     en_6 = raw shards 768-895
     en_7 = raw shards 896-1023
 
-The KISTI runtime option used for the successful runs selects:
+The successful KISTI runs use:
 
     en_6
     en_7
 
-which corresponds to raw shards 768 through 1023.
+which corresponds to raw training shards:
 
-## Validation dataset
+    768-1023
 
-The raw C4 validation shards are consolidated and the first 91,205
-samples are used to create:
+---
+
+# Validation Dataset
+
+The C4 validation shards are consolidated and the first:
+
+    91,205 samples
+
+are used to create:
 
     c4-validation-91205-samples.en.json.gz
 
-This provides the validation dataset used by the workload.
+The first 1,024 validation sequences are used during benchmark validation.
 
-The first 1,024 validation sequences are used during benchmark
-validation.
+---
 
-## KISTI-specific runtime modifications
+# KISTI-Specific Runtime Modifications
 
-The repository preserves the KISTI runtime files under:
+The KISTI-specific files are preserved under:
 
     patches/
 
@@ -322,61 +535,68 @@ The main files are:
     patches/pretrain_llama31_kisti.py
     patches/run_llama31_kisti.sh
 
-The KISTI pretraining wrapper adds support for:
+The KISTI runtime additions include:
 
-- selecting the last 256 C4 training shards
-- passing `MAX_LR` explicitly
+- selection of the last 256 C4 training shards
+- explicit `MAX_LR` handling
 - optional initial checkpoint handling
-- KISTI-specific training configuration
+- KISTI-specific runtime configuration
 
-The successful performance runs used:
+The successful H200 measurements used:
 
     SAVE_CKPT=0
     USE_CKPT=0
 
-so experimental checkpoint-related changes did not affect the measured
-training runs.
+Therefore the experimental checkpoint-related modifications did not affect
+the measured performance runs.
 
 Reference diffs against the pinned MLCommons source are available in:
 
     reproducibility/pretrain_kisti.diff
     reproducibility/run_kisti.diff
 
-## Container build context
+---
 
-The Singularity build context is preserved under:
+# Software Stack
 
-    containers/
+Reference container environment:
 
-The definition file copies the following files into `/workspace/code`:
+- Base image: `nvcr.io/nvidia/pytorch:25.01-py3`
+- Python 3.12.3
+- PyTorch 2.6.0a0+ecf3bae40a.nv25.01
+- CUDA 12.8
+- NVIDIA NeMo 2.1.0
+- NeMo-Run 0.4.0
+- Megatron-Core 0.11.0rc0
+- Transformer Engine 1.14.0+87fbe81
+- NCCL 2.25.1
 
-- `requirements.txt`
-- `callbacks.py`
-- `pretrain_llama31.py`
-- `run_llama31.sh`
-- `config_H200_1x8x1_8b.sh`
-- `config_H200_1x2x1_8b.sh`
-- `utils/`
-- `patches/`
+---
 
-These files are preserved from the MLCommons Training source tree used
-to construct the reference container.
+# Reference System
 
-The container build inputs are distinct from the KISTI host-side runtime
-wrappers under:
+The successful runs were performed on a KISTI NEURON GPU compute node
+with:
 
-    patches/
+- 2 x NVIDIA H200 GPUs allocated
+- 143771 MiB GPU memory per GPU
+- NVIDIA driver 580.105.08
+- AMD EPYC 9355 CPU
+- Rocky Linux 9.4
+- SingularityCE 4.3.4
 
-See:
+A sanitized system description is available in:
 
-    containers/README.md
+    reproducibility/system_reference.txt
 
-## Reference container hashes
+---
+
+# Reference Container Hashes
 
 The approximately 14 GB SIF image is intentionally not stored in this
 Git repository.
 
-The reference image SHA256 values are recorded in:
+The reference SHA256 values are stored in:
 
     reproducibility/container_reference_sha256.txt
 
@@ -394,13 +614,14 @@ The Singularity definition itself bootstraps directly from:
 
     nvcr.io/nvidia/pytorch:25.01-py3
 
-The separately cached `pytorch-25.01-py3.sif` is therefore preserved as
-provenance information and is not required as an input to the final
-container build.
+Therefore the separately cached `pytorch-25.01-py3.sif` is provenance
+information and is not required to build the final image.
 
-## Detailed results
+---
 
-### H200 TP1 / DP2
+# Detailed Results
+
+## H200 TP1 / DP2
 
 Final successful evaluation:
 
@@ -418,7 +639,9 @@ Elapsed time:
     58614.215 seconds
     16 h 16 m 54.215 s
 
-### H200 TP2 / DP1
+---
+
+## H200 TP2 / DP1
 
 Final successful evaluation:
 
@@ -436,7 +659,9 @@ Elapsed time:
     58425.207 seconds
     16 h 13 m 45.207 s
 
-### Comparison
+---
+
+## Comparison
 
 | Run | Final validation log-ppl | Samples to target | Time to target |
 | --- | ---: | ---: | ---: |
@@ -453,33 +678,37 @@ or approximately:
 
 in favor of TP2 in this specific pair of measurements.
 
-Because the runs used different random seeds and were separate
-experiments, this difference should be treated as single-run variation
+Because the two runs used different random seeds and were separate
+experiments, this result should be treated as a single-run observation
 rather than a statistically significant TP1-versus-TP2 performance
 conclusion.
 
-See:
+More details are available in:
 
     docs/results.md
 
-## Interpretation of `eval_accuracy`
+---
+
+# Interpretation of `eval_accuracy`
 
 The MLPerf log key is named:
 
     eval_accuracy
 
-For this workload, the logged quantity is the validation
+For this workload, the logged quantity represents the validation
 log-perplexity/loss quality metric.
 
 Lower values are better.
 
-The workload target used for these experiments is:
+The quality target is:
 
     validation log-perplexity <= 3.3
 
 Both H200 runs reached this threshold.
 
-## Repository layout
+---
+
+# Repository Layout
 
     .
     ├── README.md
@@ -504,7 +733,9 @@ Both H200 runs reached this threshold.
     ├── results/
     └── scripts/
 
-## Main scripts
+---
+
+# Main Scripts
 
 | Script | Purpose |
 | --- | --- |
@@ -518,7 +749,9 @@ Both H200 runs reached this threshold.
 | `run_h200_tp1.sh` | Launch the H200 TP1 / DP2 benchmark |
 | `run_h200_tp2.sh` | Launch the H200 TP2 / DP1 benchmark |
 
-## Large files intentionally excluded
+---
+
+# Large Files Intentionally Excluded
 
 This repository intentionally does not contain:
 
@@ -534,17 +767,19 @@ This repository intentionally does not contain:
 - large training logs
 - NeMo experiment directories
 
-These artifacts are either downloaded or generated by the scripts in
-this repository.
+These artifacts are downloaded or generated by the scripts in this
+repository.
 
-## Reproducibility notes
+---
 
-A freshly rebuilt Singularity image is not guaranteed to be
-byte-for-byte identical to the historical reference SIF.
+# Reproducibility Notes
 
-Although the repository pins the main source revisions, the build
-process also installs software from external package repositories and
-includes container metadata that may change over time.
+A freshly rebuilt Singularity image is not guaranteed to be byte-for-byte
+identical to the historical reference SIF.
+
+Although the main source revisions are pinned, the build process also
+installs packages from external repositories and contains container
+metadata that may change over time.
 
 For reproducibility, verify:
 
@@ -552,33 +787,42 @@ For reproducibility, verify:
 - NeMo revision
 - NeMo-Run revision
 - Megatron-Core revision
-- PyTorch and CUDA versions
+- PyTorch version
+- CUDA version
 - Transformer Engine version
 - NCCL version
-- dataset paths and shard selection
+- dataset shard selection
 - tokenizer files
 - runtime configuration
 - benchmark convergence behavior
 
-The reference image hash provides provenance for the image used in the
-successful experiments, while software version checks and convergence
-results provide practical validation for newly rebuilt environments.
+The reference image hash provides provenance for the historical container,
+while software-version checks and successful convergence provide practical
+validation for newly rebuilt environments.
 
-## MLPerf submission status
+---
 
-This repository uses the MLCommons Training workload implementation and
-MLPerf logging infrastructure.
+# MLPerf Submission Status
+
+This repository uses:
+
+- the MLCommons Training reference workload
+- MLPerf logging infrastructure
+- the Llama 3.1 8B Small LLM workload
 
 However, the results in this repository are not presented as official
 MLCommons submissions.
 
-A formal MLPerf submission would additionally require:
+A formal MLPerf submission additionally requires:
 
 - submission-compliant system metadata
 - official compliance procedures
-- required result packaging
 - required run counts
-- MLCommons submission review and publication
+- official result packaging
+- MLCommons submission review
+- publication through the MLCommons results process
 
-The purpose of this repository is reproducible performance engineering
-and benchmark preparation on KISTI NEURON.
+The purpose of this repository is:
+
+    reproducible MLPerf performance engineering
+    on the KISTI NEURON system
