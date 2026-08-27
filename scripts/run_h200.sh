@@ -24,6 +24,14 @@ source "$CONFIG"
 
 CONTAINER="$MLPERF_ROOT/containers/mlperf-llama31-h200.sif"
 
+PYTHONFIX_PATH="$REPO_ROOT/patches/pythonfix"
+
+test -f "$PYTHONFIX_PATH/pangu.py" || {
+    echo "ERROR: Python compatibility fix not found:"
+    echo "       $PYTHONFIX_PATH/pangu.py"
+    exit 1
+}
+
 mkdir -p \
     "$JOB_DIR" \
     "$TMP_NPY_INDEX" \
@@ -73,7 +81,7 @@ nohup singularity exec --nv \
     -B "$TMP_NPY_INDEX:/npy_index" \
     "$CONTAINER" \
     /bin/bash -lc "
-        export PYTHONPATH=$MLPERF_ROOT/pythonfix:\$PYTHONPATH
+        export PYTHONPATH=$REPO_ROOT/patches/pythonfix:\$PYTHONPATH
         export TRITON_LIBCUDA_PATH=/.singularity.d/libs
         export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
