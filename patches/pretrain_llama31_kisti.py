@@ -215,7 +215,8 @@ def get_data(
     dataset_path = os.getenv("PREPROCESSED_PATH")
 
     if use_last_256_shards:
-        # C4 raw shards 768-1023, represented by merged/preprocessed en_6 + en_7.
+        # Preliminary validation mode used before full-dataset benchmark runs.
+        # C4 raw shards 768-1023 are represented by merged/preprocessed en_6 + en_7.
         train_datasets = sum(
             [["10", f"{dataset_path}/c4-train.en_{idx}_text_document"] for idx in [6, 7]],
             [],

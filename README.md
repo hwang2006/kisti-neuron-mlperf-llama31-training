@@ -20,6 +20,31 @@ KISTI NEURON-specific configuration, runtime fixes, and launch scripts.
 
 ---
 
+## Relationship to the Official MLCommons Repository
+
+This repository is a KISTI NEURON reproducibility and system-integration
+layer around the official MLCommons Training Small LLM reference implementation.
+
+The main KISTI adaptations include:
+
+- Docker-to-Singularity conversion for KISTI NEURON
+- two-H200 TP1/DP2 and TP2/DP1 configurations
+- KISTI launch and reproducibility automation
+- Python runtime compatibility fixes
+- preliminary validation using the last 256 C4 shards before a full-dataset run
+
+For a detailed description of what was changed, why it was changed, and how
+the KISTI workflow relates to the official reference, see:
+
+[Differences from the Official MLCommons Training Repository](docs/differences-from-upstream.md)
+
+Exact source-level differences are recorded in:
+
+- `reproducibility/pretrain_llama31_kisti.diff`
+- `reproducibility/run_llama31_kisti.diff`
+
+---
+
 ## 1. Repository Structure
 
 The recommended working directory is:
