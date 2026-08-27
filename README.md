@@ -436,16 +436,16 @@ Verify the preprocessed C4 dataset:
 Verify the required training shards:
 
     ls -lh \
-        "$MLPERF_ROOT/data/C4_processed/c4-train.en_6.bin" \
-        "$MLPERF_ROOT/data/C4_processed/c4-train.en_6.idx" \
-        "$MLPERF_ROOT/data/C4_processed/c4-train.en_7.bin" \
-        "$MLPERF_ROOT/data/C4_processed/c4-train.en_7.idx"
+        "$MLPERF_ROOT/data/C4_processed/c4-train.en_6_text_document.bin" \
+        "$MLPERF_ROOT/data/C4_processed/c4-train.en_6_text_document.idx" \
+        "$MLPERF_ROOT/data/C4_processed/c4-train.en_7_text_document.bin" \
+        "$MLPERF_ROOT/data/C4_processed/c4-train.en_7_text_document.idx"        
 
 Verify the validation data:
 
     ls -lh \
-        "$MLPERF_ROOT/data/C4_processed/c4-validation-91205-samples.en.bin" \
-        "$MLPERF_ROOT/data/C4_processed/c4-validation-91205-samples.en.idx"
+        "$MLPERF_ROOT/data/C4_processed/c4-validation-91205-samples.en_text_document.bin" \
+        "$MLPERF_ROOT/data/C4_processed/c4-validation-91205-samples.en_text_document.idx"
 
 Verify the tokenizer:
 
