@@ -46,8 +46,14 @@ test -d "$TOKENIZER_PATH" || {
 
 NPROC="$(nproc)"
 
-WORKERS="${WORKERS:-16}"
 MAX_PARALLEL_JOBS="${MAX_PARALLEL_JOBS:-4}"
+
+if [ -z "${WORKERS:-}" ]; then
+    WORKERS=$((NPROC / MAX_PARALLEL_JOBS))
+    if [ "$WORKERS" -lt 1 ]; then
+        WORKERS=1
+    fi
+fi
 
 if [ "$WORKERS" -lt 1 ]; then
     echo "ERROR: WORKERS must be >= 1"
